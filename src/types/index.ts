@@ -39,3 +39,25 @@ export interface ExecutionRecord {
   payloadDigest: string;
   receipt?: X402Receipt;
 }
+
+/** Compile-time assertion helpers for edge-case type checks. */
+type Assert<T extends true> = T;
+type IsExact<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+    ? true
+    : false;
+
+// Edge case: expiry must remain a plain number (not a widened string).
+type _ExpiryIsNumber = Assert<
+  IsExact<X402PaymentRequirement["expiry"], number>
+>;
+
+// Edge case: ExecutionRecord.status must stay a closed union, never widened to string.
+type _StatusIsClosedUnion = Assert<
+  IsExact<ExecutionRecord["status"], "PENDING" | "VERIFIED" | "FAILED">
+>;
+
+// Edge case: receipt is optional on ExecutionRecord and must not become required.
+type _ReceiptIsOptional = Assert<
+  IsExact<ExecutionRecord["receipt"], X402Receipt | undefined>
+>;

@@ -93,3 +93,45 @@ export class HyperlaneCrosschainMailbox {
     return { totalRecords: this.records.size, verifiedCount: verified };
   }
 }
+
+/**
+ * Edge-case assertions for the in-memory record store.
+ *
+ * These checks are intentionally lightweight and side-effect free so they can
+ * be invoked from the project's test harness without requiring network access.
+ * They guard the contract that unknown ids resolve to `undefined`, that stats
+ * start at zero, and that payload digests are stable SHA-256 hex strings.
+ */
+export function assertMailboxEdgeCases(): void {
+  const mailbox = new HyperlaneCrosschainMailbox(
+    { agentId: "edge-case-agent", accountAddress: "0x0000000000000000000000000000000000000000" } as AgentConfig,
+    "0x" + "00".repeat(32),
+  );
+
+  const emptyStats = mailbox.getStats();
+  if (emptyStats.totalRecords !== 0 || emptyStats.verifiedCount !== 0) {
+    throw new Error("Expected fresh mailbox stats to be zero");
+  }
+
+  if (mailbox.getRecord("op_missing") !== undefined) {
+    throw new Error("Expected unknown operation id to resolve to undefined");
+  }
+
+  const payload = { action: "ping", value: 1 };
+  const record = mailbox.processOperation(payload);
+  if (record.status !== "PENDING") {
+    throw new Error("Expected operation without receipt to be PENDING");
+  }
+
+  const expectedDigest = crypto
+    .createHash("sha256")
+    .update(JSON.stringify(payload))
+    .digest("hex");
+  if (record.payloadDigest !== expectedDigest) {
+    throw new Error("Expected payload digest to match SHA-256 of serialized payload");
+  }
+
+  if (mailbox.getRecord(record.id) !== record) {
+    throw new Error("Expected stored record to be retrievable by id");
+  }
+}

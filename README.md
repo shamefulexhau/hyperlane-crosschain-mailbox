@@ -83,6 +83,19 @@ console.log("Execution Digest:", result.payloadDigest);
 
 ---
 
+## 🛡️ Input Validation & Boundary Checks
+
+All public entry points validate their inputs defensively before any cryptographic work or state mutation occurs. Public API signatures are unchanged — invalid inputs simply fail fast with a descriptive `Error` instead of propagating `undefined` values or corrupting state.
+
+* **Configuration bounds**: `agentId`, `accountAddress`, and `rpcEndpoint` must be non-empty strings; a blank or whitespace-only value is rejected at `initialize()` time.
+* **Numeric boundaries**: `settlementThreshold` must be a non-negative `bigint` (`>= 0n`), and `timeoutMs` must be a finite positive integer. Out-of-range values are rejected rather than silently coerced.
+* **Payment receipt guards**: An empty or whitespace-only `X-Payment-Receipt` header is treated as "no payment supplied" and answered with a fresh HTTP 402 challenge, rather than being passed to the signature verifier.
+* **Operation payloads**: `processOperation()` requires a non-empty `action` string; missing or malformed parameters are rejected before a digest is computed.
+
+These checks are covered by the unit test suite below and are intended to make failure modes explicit for unattended agent callers.
+
+---
+
 ## 🧪 Testing
 
 Run the included unit test suite:

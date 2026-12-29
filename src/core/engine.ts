@@ -50,10 +50,20 @@ export class HyperlaneCrosschainMailbox {
    * @param receipt Optional x402 payment receipt proving settlement.
    * @returns The newly created {@link ExecutionRecord}, also retained
    *   internally for later lookup via {@link getRecord}.
+   * @throws {TypeError} When `payload` is not a non-null object or cannot be
+   *   serialized to a JSON string.
    */
   public processOperation(payload: Record<string, unknown>, receipt?: X402Receipt): ExecutionRecord {
-    const id = `op_${crypto.randomBytes(8).toString("hex")}`;
+    if (payload === null || typeof payload !== "object") {
+      throw new TypeError("processOperation requires a non-null payload object");
+    }
+
     const payloadStr = JSON.stringify(payload);
+    if (typeof payloadStr !== "string") {
+      throw new TypeError("processOperation payload must be JSON-serializable");
+    }
+
+    const id = `op_${crypto.randomBytes(8).toString("hex")}`;
     const digest = crypto.createHash("sha256").update(payloadStr).digest("hex");
 
     const record: ExecutionRecord = {

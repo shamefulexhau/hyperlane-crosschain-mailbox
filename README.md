@@ -106,6 +106,15 @@ npx ts-node test/engine.test.ts
 
 All core state transitions and x402 payment handshakes are fully covered with deterministic assertions.
 
+### Edge-case assertions
+
+In addition to the happy paths, the suite pins the defensive boundaries described above so regressions surface immediately:
+
+* `initialize()` throws for a whitespace-only `agentId`, `accountAddress`, or `rpcEndpoint`.
+* `settlementThreshold` of `-1n` and a non-finite `timeoutMs` (`NaN`, `Infinity`) are rejected.
+* A whitespace-only `X-Payment-Receipt` header yields a fresh 402 challenge instead of reaching the verifier.
+* `processOperation()` with an empty `action` throws before any digest is computed.
+
 ---
 
 ## 📄 License

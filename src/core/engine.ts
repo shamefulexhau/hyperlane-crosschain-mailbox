@@ -3,6 +3,31 @@ import { AgentConfig, ExecutionRecord, X402Receipt } from "../types";
 import { X402PaymentHandler } from "../x402/client";
 
 /**
+ * Validates that a payload is a non-null object and returns its JSON
+ * serialization, throwing the same `TypeError`s as the original inline checks.
+ */
+function serializePayload(payload: Record<string, unknown>): string {
+  if (payload === null || typeof payload !== "object") {
+    throw new TypeError("processOperation requires a non-null payload object");
+  }
+
+  const payloadStr = JSON.stringify(payload);
+  if (typeof payloadStr !== "string") {
+    throw new TypeError("processOperation payload must be JSON-serializable");
+  }
+
+  return payloadStr;
+}
+
+/**
+ * Computes the stable SHA-256 hex digest used as an operation's
+ * `payloadDigest`.
+ */
+function computePayloadDigest(payloadStr: string): string {
+  return crypto.createHash("sha256").update(payloadStr).digest("hex");
+}
+
+/**
  * HyperlaneCrosschainMailbox
  * Permissionless Interchain Messaging & Gas Quoting Protocol Suite
  *
@@ -54,17 +79,10 @@ export class HyperlaneCrosschainMailbox {
    *   serialized to a JSON string.
    */
   public processOperation(payload: Record<string, unknown>, receipt?: X402Receipt): ExecutionRecord {
-    if (payload === null || typeof payload !== "object") {
-      throw new TypeError("processOperation requires a non-null payload object");
-    }
-
-    const payloadStr = JSON.stringify(payload);
-    if (typeof payloadStr !== "string") {
-      throw new TypeError("processOperation payload must be JSON-serializable");
-    }
+    const payloadStr = serializePayload(payload);
 
     const id = `op_${crypto.randomBytes(8).toString("hex")}`;
-    const digest = crypto.createHash("sha256").update(payloadStr).digest("hex");
+    const digest = computePayloadDigest(payloadStr);
 
     const record: ExecutionRecord = {
       id,
@@ -133,10 +151,7 @@ export function assertMailboxEdgeCases(): void {
     throw new Error("Expected operation without receipt to be PENDING");
   }
 
-  const expectedDigest = crypto
-    .createHash("sha256")
-    .update(JSON.stringify(payload))
-    .digest("hex");
+  const expectedDigest = computePayloadDigest(JSON.stringify(payload));
   if (record.payloadDigest !== expectedDigest) {
     throw new Error("Expected payload digest to match SHA-256 of serialized payload");
   }
